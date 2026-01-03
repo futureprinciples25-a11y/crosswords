@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bingo Crossword by Chavadon</title>
+    <style>
+        :root { --primary: #38bdf8; --bg: #0f172a; --card: #1e293b; --danger: #f43f5e; --success: #10b981; }
+        body { background: var(--bg); color: white; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+        .container { background: var(--card); padding: 30px; border-radius: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); text-align: center; width: 90%; max-width: 450px; border: 1px solid #334155; }
+        
+        /* Branding */
+        .logo-text { font-size: 2.5rem; font-weight: 900; color: var(--primary); text-shadow: 0 5px 15px rgba(56,189,248,0.4); margin-bottom: 5px; letter-spacing: 1px; }
+        .subtitle-brand { font-size: 1rem; color: #94a3b8; margin-bottom: 30px; font-style: italic; }
+
+        /* UI Elements */
+        .btn { background: var(--primary); color: white; border: none; padding: 15px 30px; border-radius: 12px; font-size: 1.1rem; font-weight: bold; cursor: pointer; width: 100%; margin: 8px 0; transition: 0.2s; }
+        .btn:hover { filter: brightness(1.1); }
+        .btn-skip { background: #64748b; margin-top: 15px; }
+        .btn-dict { background: #475569; }
+
+        #game-screen, #dict-screen { display: none; }
+        #timer { font-size: 2rem; color: var(--danger); font-weight: bold; margin-bottom: 5px; }
+        .scrambled { font-size: 3.5rem; font-weight: 900; color: var(--primary); letter-spacing: 8px; margin: 15px 0; text-transform: uppercase; }
+        .hint { color: var(--success); font-size: 1.2rem; margin-bottom: 20px; font-weight: bold; }
+        
+        input { width: 100%; padding: 15px; font-size: 2rem; background: #0f172a; border: 2px solid #334155; border-radius: 12px; color: white; text-align: center; text-transform: uppercase; outline: none; box-sizing: border-box; }
+        input:focus { border-color: var(--primary); }
+        
+        .table-wrap { max-height: 300px; overflow-y: auto; margin-top: 15px; background: #0f172a; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; }
+        td, th { padding: 10px; border-bottom: 1px solid #334155; text-align: left; font-size: 0.9rem; }
+        #msg { height: 30px; margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="lobby-screen">
+        <div class="logo-text">BINGO CROSSWORD</div>
+        <div class="subtitle-brand">by Chavadon</div>
+        <button class="btn" onclick="showGame()">🚀 เริ่มเกม</button>
+        <button class="btn btn-dict" onclick="showDict()">📖 พจนานุกรม</button>
+    </div>
+
+    <div id="game-screen">
+        <div id="timer">05:00</div>
+        <div id="score-display">คะแนน: 0</div>
+        <div id="msg"></div>
+        <div class="scrambled" id="display-word">...</div>
+        <div class="hint" id="display-hint">...</div>
+        <input type="text" id="input-box" placeholder="พิมพ์ทายที่นี่" autocomplete="off">
+        <button class="btn btn-skip" onclick="skipWord()">⏭️ ข้ามคำนี้</button>
+        <button class="btn btn-dict" style="margin-top:10px;" onclick="location.reload()">🏠 กลับหน้าหลัก</button>
+    </div>
+
+    <div id="dict-screen">
+        <h3>DICTIONARY</h3>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>คำศัพท์</th><th>คำแปล</th></tr></thead>
+                <tbody id="dict-body"></tbody>
+            </table>
+        </div>
+        <button class="btn" style="margin-top:15px;" onclick="location.reload()">🏠 กลับหน้าหลัก</button>
+    </div>
+</div>
+
+<script>
+// --- ฐานข้อมูลคำศัพท์ ---
+const bingoData = [
+    { word: "ABANDON", mean: "ละทิ้ง" }, { word: "ABILITY", mean: "ความสามารถ" },
+    { word: "ABOLISH", mean: "ยกเลิก" }, { word: "ABSOLUE", mean: "เด็ดขาด" },
+    { word: "ACADEMY", mean: "สถาบัน" }, { word: "ACCLAIM", mean: "สรรเสริญ" },
+    { word: "ACCOUNT", mean: "บัญชี" }, { word: "ACHIEVE", mean: "บรรลุผล" },
+    { word: "ACQUIRE", mean: "ได้รับ" }, { word: "ADDRESS", mean: "ที่อยู่" },
+    { word: "ADMIRAL", mean: "พลเรือเอก" }, { word: "ADVANCE", mean: "ก้าวหน้า" },
+    { word: "ADVISOR", mean: "ที่ปรึกษา" }, { word: "AGAINST", mean: "ต่อต้าน" },
+    { word: "AIRLINE", mean: "สายการบิน" }, { word: "AIRPORT", mean: "สนามบิน" },
+    { word: "ALCOHOL", mean: "แอลกอฮอล์" }, { word: "ALGEBRA", mean: "พีชคณิต" },
+    { word: "ALLERGY", mean: "อาการแพ้" }, { word: "ALLOWED", mean: "อนุญาต" },
+    { word: "ALREADY", mean: "เรียบร้อยแล้ว" }, { word: "AMATEUR", mean: "มือสมัครเล่น" },
+    { word: "AMAZING", mean: "น่าทึ่ง" }, { word: "ANALYZE", mean: "วิเคราะห์" },
+    { word: "ANATOMY", mean: "กายวิภาค" }, { word: "ANCIENT", mean: "โบราณ" },
+    { word: "ANOTHER", mean: "อีกอันหนึ่ง" }, { word: "ANXIETY", mean: "ความกังวล" },
+    { word: "APOLOGY", mean: "คำขอโทษ" }, { word: "APPOINT", mean: "นัดหมาย" },
+    { word: "APPROVE", mean: "อนุมัติ" }, { word: "ARCHERY", mean: "ยิงธนู" },
+    { word: "ARCHIVE", mean: "ที่เก็บเอกสาร" }, { word: "ARRANGE", mean: "จัดเตรียม" },
+    { word: "ARRIVAL", mean: "การมาถึง" }, { word: "ARTICLE", mean: "บทความ" },
+    { word: "ASSAULT", mean: "โจมตี" }, { word: "ATHLETE", mean: "นักกีฬา" },
+    { word: "ATTEMPT", mean: "พยายาม" }, { word: "ATTRACT", mean: "ดึงดูด" },
+    { word: "AVERAGE", mean: "ค่าเฉลี่ย" }, { word: "BAGGAGE", mean: "สัมภาระ" },
+    { word: "BALANCE", mean: "สมดุล" }, { word: "BARRIER", mean: "สิ่งกีดขวาง" },
+    { word: "BATTERY", mean: "แบตเตอรี่" }, { word: "BECAUSE", mean: "เพราะว่า" },
+    { word: "BELIEVE", mean: "เชื่อ" }, { word: "BENEFIT", mean: "ประโยชน์" },
+    { word: "BETWEEN", mean: "ระหว่าง" }, { word: "BEYOND", mean: "เหนือกว่า" },
+    { word: "BICYCLE", mean: "จักรยาน" }, { word: "BILLION", mean: "พันล้าน" },
+    { word: "BLANKET", mean: "ผ้าห่ม" }, { word: "BRAVERY", mean: "ความกล้า" },
+    { word: "BREATHE", mean: "หายใจ" }, { word: "BROTHER", mean: "พี่ชาย" },
+    { word: "CABINET", mean: "ตู้" }, { word: "CALORIE", mean: "แคลอรี่" },
+    { word: "CAMERA", mean: "กล้อง" }, { word: "CAPABLE", mean: "สามารถ" },
+    { word: "CAPITAL", mean: "เมืองหลวง" }, { word: "CAPTAIN", mean: "กัปตัน" },
+    { word: "CAPTURE", mean: "จับกุม" }, { word: "CAREFUL", mean: "ระวัง" },
+    { word: "CARRIER", mean: "ผู้ขนส่ง" }, { word: "CAUTION", mean: "คำเตือน" },
+    { word: "CEILING", mean: "เพดาน" }, { word: "CENTURY", mean: "ศตวรรษ" },
+    { word: "CERTAIN", mean: "แน่นอน" }, { word: "CHAMBER", mean: "ห้องโถง" },
+    { word: "CHANNEL", mean: "ช่อง" }, { word: "CHAPTER", mean: "บท" },
+    { word: "CHARITY", mean: "การกุศล" }, { word: "CHICKEN", mean: "ไก่" },
+    { word: "CIRCUIT", mean: "วงจร" }, { word: "CLASSIC", mean: "คลาสสิก" },
+    { word: "CLIMATE", mean: "อากาศ" }, { word: "COLLECT", mean: "สะสม" },
+    { word: "COLLEGE", mean: "วิทยาลัย" }, { word: "COMBINE", mean: "รวมกัน" },
+    { word: "COMFORT", mean: "สบาย" }, { word: "COMMAND", mean: "คำสั่ง" },
+    { word: "COMMENT", mean: "ความเห็น" }, { word: "COMPANY", mean: "บริษัท" },
+    { word: "COMPARE", mean: "เทียบ" }, { word: "COMPETE", mean: "แข่ง" },
+    { word: "COMPLEX", mean: "ซับซ้อน" }, { word: "CONFIRM", mean: "ยืนยัน" },
+    { word: "CONNECT", mean: "เชื่อมต่อ" }, { word: "CONSENT", mean: "ยินยอม" },
+    { word: "CONSIST", mean: "ประกอบด้วย" }, { word: "CONTACT", mean: "ติดต่อ" },
+    { word: "CONTAIN", mean: "บรรจุ" }, { word: "CONTENT", mean: "เนื้อหา" },
+    { word: "CONTEST", mean: "การแข่ง" }, { word: "CONTROL", mean: "คุม" },
+    { word: "CONVERT", mean: "แปลง" }, { word: "CORRECT", mean: "ถูก" },
+    { word: "COUNCIL", mean: "สภา" }, { word: "COUNTRY", mean: "ประเทศ" },
+    { word: "COURAGE", mean: "ความกล้า" }, { word: "COUSINS", mean: "ญาติ" },
+    { word: "CULTURE", mean: "วัฒนธรรม" }, { word: "CURRENT", mean: "ปัจจุบัน" },
+    { word: "CUSTODY", mean: "กักขัง" }, { word: "CUSTOMS", mean: "ศุลกากร" },
+    { word: "DANCING", mean: "เต้น" }, { word: "DANGERS", mean: "อันตราย" },
+    { word: "DECADES", mean: "ทศวรรษ" }, { word: "DECLARE", mean: "ประกาศ" },
+    { word: "DECLINE", mean: "ลดลง" }, { word: "DEFENCE", mean: "ป้องกัน" },
+    { word: "DELIVER", mean: "ส่ง" }, { word: "DENSITY", mean: "ความหนา" },
+    { word: "DEPOSIT", mean: "ฝาก" }, { word: "DESERVE", mean: "สมควร" },
+    { word: "DESKTOP", mean: "หน้าจอ" }, { word: "DESPITE", mean: "ทั้งที่" },
+    { word: "DESTINY", mean: "โชคชะตา" }, { word: "DESTROY", mean: "ทำลาย" },
+    { word: "DEVELOP", mean: "พัฒนา" }, { word: "DIAMOND", mean: "เพชร" },
+    { word: "DIARIES", mean: "ไดอารี่" }, { word: "DICTATE", mean: "บงการ" },
+    { word: "DIGITAL", mean: "ดิจิทัล" }, { word: "DIGNITY", mean: "ศักดิ์ศรี" },
+    { word: "DILEMMA", mean: "สภาวะลำบาก" }, { word: "DINNERS", mean: "มื้อค่ำ" },
+    { word: "DISPLAY", mean: "แสดงผล" }, { word: "DISPUTE", mean: "โต้แย้ง" },
+    { word: "DISTANT", mean: "ไกล" }, { word: "DISTORT", mean: "บิดเบือน" },
+    { word: "DISTURB", mean: "รบกวน" }, { word: "DIVERSE", mean: "หลากหลาย" },
+    { word: "DIVIDED", mean: "ถูกแบ่ง" }, { word: "DIVORCE", mean: "หย่าร้าง" },
+    { word: "DOCTORS", mean: "หมอ" }, { word: "DOLPHIN", mean: "โลมา" },
+    { word: "DORMANT", mean: "สงบนิ่ง" }, { word: "DRASTIC", mean: "รุนแรง" },
+    { word: "DREAMER", mean: "นักฝัน" }, { word: "DRIVING", mean: "การขับรถ" },
+    { word: "DROUGHT", mean: "ความแห้งแล้ง" }, { word: "DUNGEON", mean: "คุกใต้ดิน" },
+    { word: "DYNAMIC", mean: "มีพลัง" }, { word: "EARNEST", mean: "จริงจัง" },
+    { word: "EARNING", mean: "รายได้" }, { word: "ECLIPSE", mean: "คราส" },
+    { word: "ECONOMY", mean: "เศรษฐกิจ" }, { word: "EDITION", mean: "ฉบับพิมพ์" },
+    { word: "EDUCATE", mean: "ให้การศึกษา" }, { word: "EFFECTS", mean: "ผลกระทบ" },
+    { word: "EFFORTS", mean: "ความพยายาม" }, { word: "ELASTIC", mean: "ยืดหยุ่น" },
+    { word: "ELDERLY", mean: "สูงอายุ" }, { word: "ELEMENT", mean: "องค์ประกอบ" },
+    { word: "ELEVATE", mean: "ยกระดับ" }, { word: "EMBASSY", mean: "สถานทูต" },
+    { word: "EMBRACE", mean: "โอบกอด" }, { word: "EMOTION", mean: "อารมณ์" },
+    { word: "EMPOWER", mean: "มอบอำนาจ" }, { word: "ENABLED", mean: "เปิดใช้" },
+    { word: "ENFORCE", mean: "บังคับ" }, { word: "ENGAGED", mean: "หมั้น" },
+    { word: "ENGINES", mean: "เครื่องยนต์" }, { word: "ENHANCE", mean: "ทำให้ดีขึ้น" },
+    { word: "ENJOYED", mean: "มีความสุข" }, { word: "ENLARGE", mean: "ขยาย" },
+    { word: "ENQUIRE", mean: "สอบถาม" }, { word: "ENTIRELY", mean: "ทั้งหมด" },
+    { word: "EPISODE", mean: "ตอน" }, { word: "EQUALLY", mean: "เท่ากัน" },
+    { word: "EQUATOR", mean: "เส้นศูนย์สูตร" }, { word: "EROSION", mean: "การกัดเซาะ" },
+    { word: "ESCAPED", mean: "หนีรอด" }, { word: "ESSENCE", mean: "แก่นแท้" },
+    { word: "ESTATES", mean: "อสังหาฯ" }, { word: "ETERNAL", mean: "นิรันดร์" },
+    { word: "ETHICAL", mean: "จริยธรรม" }, { word: "EVENING", mean: "เย็น" },
+    { word: "EVIDENT", mean: "ชัดเจน" }, { word: "EXACTLY", mean: "แม่นยำ" },
+    { word: "EXAMINE", mean: "ตรวจสอบ" }, { word: "EXAMPLE", mean: "ตัวอย่าง" },
+    { word: "EXCEEDS", mean: "เกินกว่า" }, { word: "EXCLAIM", mean: "อุทาน" },
+    { word: "EXHIBIT", mean: "จัดแสดง" }, { word: "EXPLAIN", mean: "อธิบาย" },
+    { word: "EXPLORE", mean: "สำรวจ" }, { word: "EXTRACT", mean: "สกัด" },
+    { word: "EXTREME", mean: "สุดโต่ง" }, { word: "FACTORY", mean: "โรงงาน" },
+    { word: "FACULTY", mean: "คณะ" }, { word: "FAILURE", mean: "ความล้มเหลว" },
+    { word: "FAITHFUL", mean: "ซื่อสัตย์" }, { word: "FANTASY", mean: "จินตนาการ" },
+    { word: "FASHION", mean: "แฟชั่น" }, { word: "FEATURE", mean: "คุณสมบัติ" },
+    { word: "FEDERAL", mean: "สหรัฐ" }, { word: "FESTIVE", mean: "รื่นเริง" },
+    { word: "FICTION", mean: "เรื่องแต่ง" }, { word: "FINALLY", mean: "ในที่สุด" },
+    { word: "FINANCE", mean: "การเงิน" }, { word: "FLAVOUR", mean: "รสชาติ" },
+    { word: "FLOWERS", mean: "ดอกไม้" }, { word: "FOREVER", mean: "ตลอดไป" },
+    { word: "FORMULA", mean: "สูตร" }, { word: "FORTUNE", mean: "โชคลาภ" },
+    { word: "FORWARD", mean: "ไปข้างหน้า" }, { word: "FREEDOM", mean: "อิสระ" },
+    { word: "FRIENDS", mean: "เพื่อน" }, { word: "GALLERY", mean: "หอศิลป์" },
+    { word: "GARBAGE", mean: "ขยะ" }, { word: "GENERAL", mean: "ทั่วไป" },
+    { word: "GENERIC", mean: "ธรรมดา" }, { word: "GENUINE", mean: "แท้จริง" },
+    { word: "GHOSTLY", mean: "เหมือนผี" }, { word: "GLACIER", mean: "ธารน้ำแข็ง" },
+    { word: "GLIMPS", mean: "เห็นแวบหนึ่ง" }, { word: "GLORIOUS", mean: "รุ่งโรจน์" },
+    { word: "GLUCOSE", mean: "กลูโคส" }, { word: "GRAVITY", mean: "แรงดึงดูด" },
+    { word: "GREATER", mean: "ยิ่งใหญ่กว่า" }, { word: "GROCERY", mean: "ของชำ" },
+    { word: "GROWING", mean: "เติบโต" }, { word: "HANDFUL", mean: "หนึ่งกำมือ" },
+    { word: "HARVEST", mean: "เก็บเกี่ยว" }, { word: "HEALTHY", mean: "สุขภาพดี" },
+    { word: "HELPFUL", mean: "เป็นประโยชน์" }, { word: "HEROISM", mean: "วีรกรรม" },
+    { word: "HISTORY", mean: "ประวัติศาสตร์" }, { word: "HOLIDAY", mean: "วันหยุด" },
+    { word: "HOSPITAL", mean: "โรงพยาบาล" }, { word: "HOUSING", mean: "ที่พักอาศัย" },
+    { word: "HUNDRED", mean: "หนึ่งร้อย" }, { word: "HUSBAND", mean: "สามี" },
+    { word: "ICEBERG", mean: "ภูเขาน้ำแข็ง" }, { word: "IMAGINE", mean: "จินตนาการ" },
+    { word: "IMPROVE", mean: "ปรับปรุง" }, { word: "INCLUDE", mean: "รวมถึง" },
+    { word: "INCOME", mean: "รายได้" }, { word: "INDICATE", mean: "ระบุ/ชี้แนะ" },
+    { word: "INITIAL", mean: "เริ่มต้น" }, { word: "INJURY", mean: "การบาดเจ็บ" },
+    { word: "INSECTS", mean: "แมลง" }, { word: "INSIGHT", mean: "ความเข้าใจลึกซึ้ง" },
+    { word: "INSTALL", mean: "ติดตั้ง" }, { word: "INSTANT", mean: "ทันที" },
+    { word: "INSTEAD", mean: "แทนที่" }, { word: "INTENSE", mean: "เข้มข้น" },
+    { word: "INTERNAL", mean: "ภายใน" }, { word: "INVOLVE", mean: "เกี่ยวข้อง" },
+    { word: "ISLANDS", mean: "เกาะ" }, { word: "JACKETS", mean: "เสื้อแจ็คเก็ต" },
+    { word: "JOURNEY", mean: "การเดินทาง" }, { word: "JUSTICE", mean: "ความยุติธรรม" },
+    { word: "KITCHEN", mean: "ห้องครัว" }, { word: "LANTERN", mean: "ตะเกียง" },
+    { word: "LAWYERS", mean: "ทนายความ" }, { word: "LEATHER", mean: "หนัง" },
+    { word: "LECTURE", mean: "การบรรยาย" }, { word: "LEISURE", mean: "เวลาว่าง" },
+    { word: "LEXICON", mean: "พจนานุกรม" }, { word: "LIBRARY", mean: "ห้องสมุด" },
+    { word: "LICENSE", mean: "ใบอนุญาต" }, { word: "LIMITED", mean: "จำกัด" },
+    { word: "LOGICAL", mean: "มีเหตุผล" }, { word: "LOYALTY", mean: "ความจงรักภักดี" },
+    { word: "MACHINE", mean: "เครื่องจักร" }, { word: "MAGICAL", mean: "มหัศจรรย์" },
+    { word: "MAILBOX", mean: "ตู้ไปรษณีย์" }, { word: "MANAGER", mean: "ผู้จัดการ" },
+    { word: "MANSION", mean: "คฤหาสน์" }, { word: "MARRIED", mean: "แต่งงานแล้ว" },
+    { word: "MASSIVE", mean: "ใหญ่โต" }, { word: "MAXIMUM", mean: "สูงสุด" },
+    { word: "MEANING", mean: "ความหมาย" }, { word: "MEASURE", mean: "วัดขนาด" },
+    { word: "MEDICAL", mean: "ทางการแพทย์" }, { word: "MELTING", mean: "การละลาย" },
+    { word: "MENTION", mean: "กล่าวถึง" }, { word: "MESSAGE", mean: "ข้อความ" },
+    { word: "MILLION", mean: "ล้าน" }, { word: "MINERAL", mean: "แร่ธาตุ" },
+    { word: "MINIMUM", mean: "ขั้นต่ำ" }, { word: "MISSION", mean: "ภารกิจ" },
+    { word: "MISTAKE", mean: "ข้อผิดพลาด" }, { word: "MIXTURE", mean: "ของผสม" },
+    { word: "MONITOR", mean: "จอภาพ/เฝ้าดู" }, { word: "MORNING", mean: "ตอนเช้า" },
+    { word: "MUSICAL", mean: "เกี่ยวกับดนตรี" }, { word: "MYSTERY", mean: "ปริศนา" },
+    { word: "NATURAL", mean: "ธรรมชาติ" }, { word: "NEGLECT", mean: "ละเลย" },
+    { word: "NETWORK", mean: "เครือข่าย" }, { word: "NEUTRAL", mean: "เป็นกลาง" },
+    { word: "NOTHING", mean: "ไม่มีอะไร" }, { word: "NUMERIC", mean: "เกี่ยวกับตัวเลข" },
+    { word: "OBSERVE", mean: "สังเกต" }, { word: "OBVIOUS", mean: "ชัดเจน" },
+    { word: "OFFENCE", mean: "การทำผิด" }, { word: "OFFICER", mean: "เจ้าหน้าที่" },
+    { word: "OPERATE", mean: "ปฏิบัติงาน" }, { word: "OPINION", mean: "ความเห็น" },
+    { word: "OPTICAL", mean: "ทางสายตา" }, { word: "ORGANIC", mean: "อินทรีย์" },
+    { word: "OUTCOME", mean: "ผลลัพธ์" }, { word: "OUTSIDE", mean: "ข้างนอก" },
+    { word: "OVERALL", mean: "โดยรวม" }, { word: "PACKAGE", mean: "พัสดุ" },
+    { word: "PAINTER", mean: "จิตรกร" }, { word: "PARKING", mean: "การจอดรถ" },
+    { word: "PARTNER", mean: "หุ้นส่วน" }, { word: "PASSAGE", mean: "ทางผ่าน" },
+    { word: "PATIENT", mean: "อดทน/ผู้ป่วย" }, { word: "PATTERN", mean: "รูปแบบ" },
+    { word: "PAYMENT", mean: "การชำระเงิน" }, { word: "PENALTY", mean: "บทลงโทษ" },
+    { word: "PERFECT", mean: "สมบูรณ์แบบ" }, { word: "PERFORM", mean: "แสดง" },
+    { word: "PERHAPS", mean: "บางที" }, { word: "PHANTOM", mean: "ภูตผี" },
+    { word: "PHOENIX", mean: "ฟีนิกซ์" }, { word: "PHYSICS", mean: "ฟิสิกส์" },
+    { word: "PICTURE", mean: "รูปภาพ" }, { word: "PIONEER", mean: "ผู้บุกเบิก" },
+    { word: "PLASTIC", mean: "พลาสติก" }, { word: "PLATINUM", mean: "แพลทินัม" },
+    { word: "PLAYING", mean: "การเล่น" }, { word: "POPULAR", mean: "ยอดนิยม" },
+    { word: "PORTION", mean: "ส่วนแบ่ง" }, { word: "POVERTY", mean: "ความยากจน" },
+    { word: "PRECISE", mean: "แม่นยำ" }, { word: "PREDICT", mean: "ทำนาย" },
+    { word: "PREPARE", mean: "เตรียมตัว" }, { word: "PRESENT", mean: "ปัจจุบัน/ของขวัญ" },
+    { word: "PREVENT", mean: "ป้องกัน" }, { word: "PRIMARY", mean: "เบื้องต้น" },
+    { word: "PRINTER", mean: "เครื่องพิมพ์" }, { word: "PRIVACY", mean: "ความเป็นส่วนตัว" },
+    { word: "PROBLEM", mean: "ปัญหา" }, { word: "PROCEED", mean: "ดำเนินการ" },
+    { word: "PROCESS", mean: "กระบวนการ" }, { word: "PRODUCE", mean: "ผลิต" },
+    { word: "PRODUCT", mean: "ผลิตภัณฑ์" }, { word: "PROFILE", mean: "ประวัติส่วนตัว" },
+    { word: "PROGRAM", mean: "โปรแกรม" }, { word: "PROJECT", mean: "โครงการ" },
+    { word: "PROMISE", mean: "สัญญา" }, { word: "PROMOTE", mean: "ส่งเสริม" },
+    { word: "PROTECT", mean: "ปกป้อง" }, { word: "PROUDLY", mean: "อย่างภาคภูมิ" },
+    { word: "PROVIDE", mean: "จัดหาให้" }, { word: "PUBLISH", mean: "เผยแพร่" },
+    { word: "PURPOSE", mean: "วัตถุประสงค์" }, { word: "QUALITY", mean: "คุณภาพ" },
+    { word: "QUARTER", mean: "หนึ่งในสี่" }, { word: "QUEENLY", mean: "อย่างราชินี" },
+    { word: "QUIETLY", mean: "อย่างเงียบเชียบ" }, { word: "RADICAL", mean: "รุนแรง/โดยรากฐาน" },
+    { word: "RAILWAY", mean: "ทางรถไฟ" }, { word: "RAINBOW", mean: "รุ้งกินน้ำ" },
+    { word: "REALITY", mean: "ความเป็นจริง" }, { word: "REALIZE", mean: "ตระหนัก" },
+    { word: "RECORDS", mean: "บันทึก" }, { word: "REFLECT", mean: "สะท้อน" },
+    { word: "REFORMS", mean: "การปฏิรูป" }, { word: "REFRESH", mean: "ทำให้สดชื่น" },
+    { word: "REFUSAL", mean: "การปฏิเสธ" }, { word: "REGULAR", mean: "ปกติ" },
+    { word: "RELEASE", mean: "ปล่อย" }, { word: "RELIANT", mean: "ซึ่งเชื่อถือได้" },
+    { word: "REMAINS", mean: "ซากที่เหลือ" }, { word: "REMARKS", mean: "หมายเหตุ" },
+    { word: "REPLACE", mean: "แทนที่" }, { word: "REQUEST", mean: "ขอร้อง" },
+    { word: "RESERVE", mean: "สำรอง" }, { word: "RESPECT", mean: "เคารพ" },
+    { word: "RESPOND", mean: "ตอบสนอง" }, { word: "RESTORE", mean: "ฟื้นฟู" },
+    { word: "RESULTS", mean: "ผลลัพธ์" }, { word: "REVENUE", mean: "รายได้" },
+    { word: "REVERSE", mean: "ย้อนกลับ" }, { word: "ROUTINE", mean: "กิจวัตร" },
+    { word: "SAILING", mean: "การล่องเรือ" }, { word: "SAMPLES", mean: "ตัวอย่าง" },
+    { word: "SCENERY", mean: "ทิวทัศน์" }, { word: "SCIENCE", mean: "วิทยาศาสตร์" },
+    { word: "SCRATCH", mean: "รอยขีดข่วน" }, { word: "SEASONS", mean: "ฤดูกาล" },
+    { word: "SECTION", mean: "ส่วน/ภาค" }, { word: "SEGMENT", mean: "ส่วนแบ่ง" },
+    { word: "SENSORS", mean: "เซ็นเซอร์" }, { word: "SERIOUS", mean: "จริงจัง" },
+    { word: "SERVICE", mean: "บริการ" }, { word: "SESSION", mean: "ช่วงเวลา" },
+    { word: "SETTING", mean: "การตั้งค่า" }, { word: "SHALLOW", mean: "ตื้น" },
+    { word: "SHELTER", mean: "ที่พักพิง" }, { word: "SHIRTED", mean: "สวมเสื้อเชิ้ต" },
+    { word: "SHOPPER", mean: "นักช้อป" }, { word: "SIGNALS", mean: "สัญญาณ" },
+    { word: "SIMILAR", mean: "คล้ายกัน" }, { word: "SKILLED", mean: "เชี่ยวชาญ" },
+    { word: "SLAVERY", mean: "ระบบทาส" }, { word: "SLENDER", mean: "เรียวบาง" },
+    { word: "SMILING", mean: "การยิ้ม" }, { word: "SOCIETY", mean: "สังคม" },
+    { word: "SOLDIER", mean: "ทหาร" }, { word: "SOLUBLE", mean: "ละลายได้" },
+    { word: "SOLVENT", mean: "ตัวทำละลาย" }, { word: "SOURCES", mean: "แหล่งที่มา" },
+    { word: "SPEAKER", mean: "ลำโพง/ผู้พูด" }, { word: "SPECIAL", mean: "พิเศษ" },
+    { word: "SPECIES", mean: "สายพันธุ์" }, { word: "SPONSOR", mean: "ผู้สนับสนุน" },
+    { word: "STADIUM", mean: "สนามกีฬา" }, { word: "STATION", mean: "สถานี" },
+    { word: "STATIST", mean: "นักสถิติ" }, { word: "STATUTE", mean: "กฎหมาย" },
+    { word: "STEWARD", mean: "พนักงานดูแล" }, { word: "STORAGE", mean: "การจัดเก็บ" },
+    { word: "STRANGE", mean: "แปลก" }, { word: "STRETCH", mean: "ยืดตัว" },
+    { word: "STUDENT", mean: "นักเรียน" }, { word: "STUDIED", mean: "เรียนแล้ว" },
+    { word: "SUBJECT", mean: "วิชา" }, { word: "SUCCEED", mean: "ประสบความสำเร็จ" },
+    { word: "SUCCESS", mean: "ความสำเร็จ" }, { word: "SUGGEST", mean: "แนะนำ" },
+    { word: "SUMMARY", mean: "บทสรุป" }, { word: "SUPPORT", mean: "สนับสนุน" },
+    { word: "SUPPOSE", mean: "สมมติ" }, { word: "SURFACE", mean: "พื้นผิว" },
+    { word: "SURGERY", mean: "ศัลยกรรม" }, { word: "SURPLUS", mean: "ส่วนเกิน" },
+    { word: "SURVIVE", mean: "รอดชีวิต" }, { word: "SUSPECT", mean: "สงสัย" },
+    { word: "SUSPEND", mean: "ระงับ" }, { word: "SYMBOLS", mean: "สัญลักษณ์" },
+    { word: "SYMPTOMS", mean: "อาการ" }, { word: "SYSTEMS", mean: "ระบบ" },
+    { word: "TABLETS", mean: "ยาเม็ด/แท็บเล็ต" }, { word: "TEACHER", mean: "ครู" },
+    { word: "TENSION", mean: "ความตึงเครียด" }, { word: "TERRAIN", mean: "ภูมิประเทศ" },
+    { word: "THEATER", mean: "โรงละคร" }, { word: "THERAPY", mean: "การบำบัด" },
+    { word: "THOUGHT", mean: "ความคิด" }, { word: "THROUGH", mean: "ทะลุผ่าน" },
+    { word: "THUNDER", mean: "ฟ้าร้อง" }, { word: "TICKETS", mean: "ตั๋ว" },
+    { word: "TONIGHT", mean: "คืนนี้" }, { word: "TOURISM", mean: "การท่องเที่ยว" },
+    { word: "TOURIST", mean: "นักท่องเที่ยว" }, { word: "TRAFFIC", mean: "การจราจร" },
+    { word: "TRAGEDY", mean: "โศกนาฏกรรม" }, { word: "TRAINED", mean: "ฝึกฝนแล้ว" },
+    { word: "TRANSIT", mean: "การขนส่ง" }, { word: "TREASURE", mean: "ขุมทรัพย์" },
+    { word: "TRIBUTE", mean: "ส่วย/เครื่องบรรณาการ" }, { word: "TROUBLE", mean: "ปัญหา/อุปสรรค" },
+    { word: "TYPICAL", mean: "ตามปกติ" }, { word: "UNIFORM", mean: "เครื่องแบบ" },
+    { word: "UNKNOWN", mean: "ไม่ทราบ" }, { word: "UPGRADE", mean: "อัปเกรด" },
+    { word: "USELESS", mean: "ไร้ประโยชน์" }, { word: "UTILITY", mean: "สาธารณูปโภค" },
+    { word: "VACANCY", mean: "ตำแหน่งว่าง" }, { word: "VACCINE", mean: "วัคซีน" },
+    { word: "VARIOUS", mean: "หลากหลาย" }, { word: "VEHICLE", mean: "ยานพาหนะ" },
+    { word: "VENTURE", mean: "การเสี่ยงภัย" }, { word: "VERSION", mean: "เวอร์ชัน" },
+    { word: "VICTORY", mean: "ชัยชนะ" }, { word: "VILLAGE", mean: "หมู่บ้าน" },
+    { word: "VIOLENT", mean: "รุนแรง" }, { word: "VISIBLE", mean: "มองเห็นได้" },
+    { word: "VISITOR", mean: "ผู้เยี่ยมชม" }, { word: "WEATHER", mean: "สภาพอากาศ" },
+    { word: "WELCOME", mean: "ยินดีต้อนรับ" }, { word: "WELFARE", mean: "สวัสดิการ" },
+    { word: "WESTERN", mean: "ตะวันตก" }, { word: "WHEREAS", mean: "ในขณะที่" },
+    { word: "WHETHER", mean: "หรือไม่" }, { word: "WHISPER", mean: "กระซิบ" },
+    { word: "WHISTLE", mean: "นกหวีด" }, { word: "WHOEVER", mean: "ใครก็ตาม" },
+    { word: "WINDOWS", mean: "หน้าต่าง" }, { word: "WITHOUT", mean: "ปราศจาก" },
+    { word: "WITNESS", mean: "พยาน" }, { word: "WORKING", mean: "การทำงาน" },
+    { word: "WORKOUT", mean: "การออกกำลังกาย" }, { word: "WRITTEN", mean: "ที่เขียนไว้" },
+    { word: "YOUTHFUL", mean: "ดูอ่อนวัย" }, { word: "ZEALOUS", mean: "กระตือรือร้น" },
+    { word: "ABRASIVE", mean: "กัดกร่อน" }, { word: "ABSENCE", mean: "การไม่อยู่" },
+    { word: "ACIDITY", mean: "ความเป็นกรด" }, { word: "ACQUIRE", mean: "ได้รับมา" },
+    { word: "ADAPTED", mean: "ที่ปรับตัวแล้ว" }, { word: "ADHERED", mean: "ติดแน่น" },
+    { word: "ADJACENT", mean: "ติดกัน" }, { word: "ADMIRER", mean: "ผู้ชื่นชม" },
+    { word: "ADOPTED", mean: "ที่รับมาเลี้ยง" }, { word: "ADVERSE", mean: "เป็นผลร้าย" },
+    { word: "ADVISED", mean: "ที่ได้รับคำปรึกษา" }, { word: "AERATED", mean: "ซึ่งมีอากาศเข้า" },
+    { word: "AFFABLE", mean: "สุภาพน่ารัก" }, { word: "AGITATED", mean: "ตื่นตระหนก" },
+    { word: "AIRLESS", mean: "ไม่มีอากาศ" }, { word: "ALARMED", mean: "ตกใจกลัว" },
+    { word: "ALIGNED", mean: "จัดวางให้ตรง" }, { word: "ALLUDED", mean: "พาดพิงถึง" },
+    { word: "AMENDED", mean: "แก้ไขให้ดีขึ้น" }, { word: "AMUSING", mean: "น่าขำ" },
+    { word: "ANALYST", mean: "นักวิเคราะห์" }, { word: "ANGULAR", mean: "มีเหลี่ยม" },
+    { word: "ANIMATE", mean: "มีชีวิตชีวา" }, { word: "ANNUITY", mean: "เงินรายปี" },
+    { word: "ANXIOUS", mean: "กระวนกระวาย" }, { word: "APPEASE", mean: "ปลอบประโลม" },
+    { word: "APPLIED", mean: "ประยุกต์ใช้" }, { word: "AQUATIC", mean: "เกี่ยวกับน้ำ" },
+    { word: "AROUSAL", mean: "การกระตุ้น" }, { word: "ARTISAN", mean: "ช่างฝีมือ" },
+    { word: "ASPECTS", mean: "แง่มุม" }, { word: "ASPIRIN", mean: "ยาแก้ปวด" },
+    { word: "ASSURED", mean: "ที่มั่นใจ" }, { word: "ASTONISH", mean: "ทำให้ประหลาดใจ" },
+    { word: "ATTAINED", mean: "ที่บรรลุเป้าหมาย" }, { word: "ATTEMPT", mean: "ความพยายาม" },
+    { word: "ATTRACT", mean: "ดึงดูดใจ" }, { word: "AUDIBLE", mean: "ได้ยินชัดเจน" },
+    { word: "AUTHENTIC", mean: "ของแท้" }, { word: "AUTHOR", mean: "ผู้เขียน" },
+    { word: "BACKLOG", mean: "งานคั่งค้าง" }, { word: "BAGGAGE", mean: "กระเป๋าเดินทาง" },
+    { word: "BALCONY", mean: "ระเบียง" }, { word: "BALLOON", mean: "ลูกโป่ง" },
+    { word: "BANDAGE", mean: "ผ้าพันแผล" }, { word: "BANKING", mean: "การธนาคาร" },
+    { word: "BARRIER", mean: "อุปสรรค" }, { word: "BASILIC", mean: "ราชสำนัก" },
+    { word: "BEARING", mean: "ความอดทน" }, { word: "BEDTIME", mean: "เวลานอน" },
+    { word: "BELIEVE", mean: "ความเชื่อ" }, { word: "BENEFIT", mean: "ผลประโยชน์" },
+    { word: "BESIDES", mean: "นอกจากนี้" }, { word: "BETWEEN", mean: "ท่ามกลาง" },
+    { word: "BILLING", mean: "การเรียกเก็บเงิน" }, { word: "BIPEDAL", mean: "ซึ่งมีสองเท้า" },
+    { word: "BLANKET", mean: "คลุมไปทั่ว" }, { word: "BLOSSOM", mean: "ดอกไม้บาน" },
+    { word: "BOATING", mean: "การเล่นเรือ" }, { word: "BOUQUET", mean: "ช่อดอกไม้" },
+    { word: "BRAVERY", mean: "ความกล้าหาญ" }, { word: "BREATHY", mean: "ซึ่งมีเสียงหอบ" },
+    { word: "BRIGHTLY", mean: "อย่างสว่างไสว" }, { word: "BROADLY", mean: "โดยกว้างขวาง" },
+    { word: "BUILDER", mean: "ช่างก่อสร้าง" }, { word: "BURNING", mean: "ที่ลุกไหม้" },
+    { word: "BUTCHER", mean: "คนขายเนื้อ" }, { word: "CACTUS", mean: "ต้นกระบองเพชร" },
+    { word: "CADAVER", mean: "ซากศพ" }, { word: "CALCIUM", mean: "แคลเซียม" },
+    { word: "CALIBRE", mean: "ความสามารถ" }, { word: "CALORIE", mean: "แคลอรี่" },
+    { word: "CALMING", mean: "ที่ทำให้สงบ" }, { word: "CAMPING", mean: "การตั้งค่าย" },
+    { word: "CANDLES", mean: "เทียน" }, { word: "CAPABLE", mean: "ซึ่งมีความสามารถ" },
+    { word: "CAPITAL", mean: "ต้นทุน" }, { word: "CAPSULE", mean: "แคปซูล" },
+    { word: "CARAVAN", mean: "ขบวนรถ" }, { word: "CARDING", mean: "การสางฝ้าย" },
+    { word: "CAREFUL", mean: "ระมัดระวัง" }, { word: "CARRIED", mean: "ที่ถูกนำไป" },
+    { word: "CASHIER", mean: "พนักงานเก็บเงิน" }, { word: "CASTING", mean: "การหล่อ" },
+    { word: "CATALOG", mean: "บัญชีรายชื่อ" }, { word: "CAUTION", mean: "ความระมัดระวัง" },
+    { word: "CENTURY", mean: "หนึ่งร้อยปี" }, { word: "CERTAIN", mean: "แน่นอน" },
+    { word: "CHAMBER", mean: "ห้องลับ" }, { word: "CHANNEL", mean: "ช่องทาง" },
+    { word: "CHAPTER", mean: "บทเรียน" }, { word: "CHARITY", mean: "การกุศล" },
+    { word: "CHARTER", mean: "กฎบัตร" }, { word: "CHATTED", mean: "ที่ได้คุยกัน" },
+    { word: "CHEAPER", mean: "ราคาถูกกว่า" }, { word: "CHECKED", mean: "ที่ตรวจสอบแล้ว" },
+    { word: "CHEMICAL", mean: "ทางเคมี" }, { word: "CHICKEN", mean: "ลูกไก่" },
+    { word: "CHOICES", mean: "ทางเลือก" }, { word: "CHRONIC", mean: "เรื้อรัง" },
+    { word: "CIRCUIT", mean: "วงจรไฟฟ้า" }, { word: "CITIZEN", mean: "พลเมือง" },
+    { word: "CLARITY", mean: "ความชัดเจน" }, { word: "CLASSIC", mean: "คลาสสิก" },
+];
+
+// --- ระบบตัวเกม ---
+let current = {};
+let score = 0;
+let timeLeft = 300; // 5 นาที
+let timerId = null;
+
+function showGame() {
+    document.getElementById('lobby-screen').style.display = 'none';
+    document.getElementById('game-screen').style.display = 'block';
+    score = 0;
+    timeLeft = 300;
+    document.getElementById('score-display').innerText = "คะแนน: 0";
+    next();
+    startTimer();
+}
+
+function showDict() {
+    document.getElementById('lobby-screen').style.display = 'none';
+    document.getElementById('dict-screen').style.display = 'block';
+    const tbody = document.getElementById('dict-body');
+    tbody.innerHTML = bingoData.map(i => `<tr><td><b>${i.word}</b></td><td>${i.mean}</td></tr>`).join('');
+}
+
+function startTimer() {
+    if (timerId) clearInterval(timerId);
+    timerId = setInterval(() => {
+        timeLeft--;
+        let m = Math.floor(timeLeft / 60);
+        let s = timeLeft % 60;
+        document.getElementById('timer').innerText = `${m}:${s < 10 ? '0' : ''}${s}`;
+        
+        if (timeLeft <= 0) {
+            clearInterval(timerId);
+            alert("จบเกม! คะแนนรวมของคุณคือ: " + score);
+            location.reload();
+        }
+    }, 1000);
+}
+
+function next() {
+    current = bingoData[Math.floor(Math.random() * bingoData.length)];
+    let s = current.word.split('').sort(() => Math.random() - 0.5).join('');
+    // เช็คไม่ให้คำสลับซ้ำกับคำจริง
+    while(s === current.word) s = current.word.split('').sort(() => Math.random() - 0.5).join('');
+    
+    document.getElementById('display-word').innerText = s;
+    document.getElementById('display-hint').innerText = "คำใบ้: " + current.mean;
+    document.getElementById('input-box').value = "";
+    document.getElementById('input-box').focus();
+    document.getElementById('msg').innerText = "";
+}
+
+function skipWord() {
+    document.getElementById('msg').innerHTML = `<span style="color: #f59e0b">เฉลยคือ: ${current.word}</span>`;
+    setTimeout(next, 1200);
+}
+
+document.getElementById('input-box').addEventListener('input', (e) => {
+    if (e.target.value.toUpperCase().trim() === current.word) {
+        score++;
+        document.getElementById('score-display').innerText = "คะแนน: " + score;
+        document.getElementById('msg').innerHTML = "<span style='color:var(--success)'>ถูกต้อง! ✨</span>";
+        setTimeout(next, 600);
+    }
+});
+</script>
+
+</body>
+</html>
